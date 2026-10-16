@@ -1,0 +1,115 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap");
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: "DM Sans", sans-serif;
+  --font-serif: "Fraunces", serif;
+
+  /* `backwards` only: a finished animation must not keep a transform on the
+     element, or fixed-position dialogs inside it stop covering the viewport. */
+  --animate-rise: rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  --animate-fade: fade 0.2s ease-out backwards;
+  --animate-sheet: sheet 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes sheet {
+    from {
+      opacity: 0;
+      transform: translateY(28px) scale(0.98);
+    }
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: #f5f3ed;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  font-family: "DM Sans", sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+a:focus-visible,
+input[type="range"]:focus-visible {
+  outline: 2px solid #f06744;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: #d9ccff;
+  color: #201e1a;
+}
+
+.scroll-soft {
+  scrollbar-width: thin;
+  scrollbar-color: #d5d1c8 transparent;
+}
+
+/* Range slider: the filled part is a background layer sized inline. */
+.range {
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(#f06744, #f06744) no-repeat #e7e3da;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #f06744;
+  border-radius: 50%;
+  background: #fffdf8;
+  box-shadow: 0 2px 6px rgba(32, 30, 26, 0.18);
+}
+
+.range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #f06744;
+  border-radius: 50%;
+  background: #fffdf8;
+  box-shadow: 0 2px 6px rgba(32, 30, 26, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
