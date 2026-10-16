@@ -9,6 +9,13 @@ import {
 } from "react"
 import PresentationBoard from "./PresentationBoard"
 import { ApiError, api, photoUrl } from "./api"
+import {
+  PLATFORM_NAMES,
+  checkSocial,
+  platform,
+  socialDisplay,
+  socialUrl,
+} from "./socials"
 import Tour, { type TourStep } from "./Tour"
 
 type Page =
@@ -228,7 +235,7 @@ const INITIAL_LENS: Lens = {
   socialOnly: false,
 }
 
-const SOCIAL_OPTIONS = ["Instagram", "Spotify", "Letterboxd", "Goodreads"]
+const SOCIAL_OPTIONS = PLATFORM_NAMES
 const PROMPT_QUESTIONS = [
   "A relationship feels right when…",
   "A small thing I love…",
@@ -257,13 +264,22 @@ function validAge(age: number) {
   return Number.isInteger(age) && age >= 18 && age <= 99
 }
 
-// An account counts as connected once it has a handle.
+// An account counts as connected once it has a valid handle or link.
 function withHandle(socials: ProfileSocial[], name: string, handle: string) {
-  return socials.map((social) =>
-    social.name === name
-      ? { ...social, handle, connected: handle.trim() !== "" }
-      : social,
-  )
+  return socials.map((social) => {
+    if (social.name !== name) return social
+    const check = checkSocial(name, handle)
+    return { ...social, handle, connected: check.ok && check.handle !== "" }
+  })
+}
+
+// The first account whose handle or link doesn't check out, if any.
+function socialProblem(socials: ProfileSocial[]) {
+  for (const social of socials) {
+    const check = checkSocial(social.name, social.handle)
+    if (!check.ok) return check.error
+  }
+  return null
 }
 
 function cleanProfile(profile: Profile): Profile {
@@ -273,11 +289,12 @@ function cleanProfile(profile: Profile): Profile {
     city: profile.city.trim(),
     pronouns: profile.pronouns.trim(),
     bio: profile.bio.trim(),
-    socials: profile.socials.map((social) => ({
-      ...social,
-      handle: social.handle.trim(),
-      connected: social.handle.trim() !== "",
-    })),
+    // Links are reduced to the bare handle; the profile URL is rebuilt from it.
+    socials: profile.socials.map((social) => {
+      const check = checkSocial(social.name, social.handle)
+      const handle = check.ok ? check.handle : social.handle.trim()
+      return { ...social, handle, connected: check.ok && handle !== "" }
+    }),
     prompts: profile.prompts.map((prompt) => ({
       ...prompt,
       a: prompt.a.trim(),
@@ -1413,7 +1430,7 @@ function DiscoverPage({
                       >
                         {social.name}
                         <span className="mt-1 block truncate text-[10px] font-normal text-[#8d887f]">
-                          {social.handle}
+                          {socialDisplay(social.name, social.handle)}
                         </span>
                       </button>
                     ))}
@@ -2206,36 +2223,55 @@ function SocialField({
   social: ProfileSocial
   onChange: (handle: string) => void
 }) {
+  const errorId = useId()
+  const check = checkSocial(social.name, social.handle)
+  const error = check.ok ? null : check.error
   return (
-    <label className="flex items-center gap-3 rounded-2xl border border-[#dcd8ce] bg-white p-3 transition focus-within:border-[#f06744] focus-within:ring-2 focus-within:ring-[#f06744]/20 sm:p-4">
-      <span
-        className={`grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold ${
-          social.connected
-            ? "bg-[#dff0e5] text-[#347356]"
-            : "bg-[#f0ede6] text-[#8d887f]"
+    <div>
+      <label
+        className={`flex items-center gap-3 rounded-2xl border bg-white p-3 transition focus-within:ring-2 sm:p-4 ${
+          error
+            ? "border-[#df9c8b] focus-within:border-[#b7462d] focus-within:ring-[#b7462d]/15"
+            : "border-[#dcd8ce] focus-within:border-[#f06744] focus-within:ring-[#f06744]/20"
         }`}
       >
-        {social.name[0]}
-      </span>
-      <span className="min-w-0 flex-1">
-        <b className="block truncate text-sm">{social.name}</b>
-        <input
-          value={social.handle}
-          onChange={(event) => onChange(event.target.value)}
-          maxLength={40}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="Your handle or profile name"
-          className="w-full bg-transparent text-base text-[#625e57] outline-none placeholder:text-[#a8a399] sm:text-xs"
-        />
-      </span>
-      {social.connected && (
-        <span className="shrink-0 rounded-full bg-[#dff0e5] px-2.5 py-1 text-[11px] font-bold text-[#347356]">
-          Added
+        <span
+          className={`grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold ${
+            social.connected
+              ? "bg-[#dff0e5] text-[#347356]"
+              : "bg-[#f0ede6] text-[#8d887f]"
+          }`}
+        >
+          {social.name[0]}
         </span>
+        <span className="min-w-0 flex-1">
+          <b className="block truncate text-sm">{social.name}</b>
+          <input
+            value={social.handle}
+            onChange={(event) => onChange(event.target.value)}
+            maxLength={300}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            inputMode="url"
+            placeholder={platform(social.name)?.placeholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className="w-full bg-transparent text-base text-[#625e57] outline-none placeholder:text-[#a8a399] sm:text-xs"
+          />
+        </span>
+        {social.connected && (
+          <span className="shrink-0 rounded-full bg-[#dff0e5] px-2.5 py-1 text-[11px] font-bold text-[#347356]">
+            Added
+          </span>
+        )}
+      </label>
+      {error && (
+        <p id={errorId} role="alert" className="mt-1.5 px-1 text-xs font-semibold text-[#b7462d]">
+          {error}
+        </p>
       )}
-    </label>
+    </div>
   )
 }
 
@@ -2278,7 +2314,7 @@ function ProfilePage({
   profile: Profile
   onSave: (profile: Profile) => Promise<boolean>
   onLocation: (share: boolean) => Promise<void>
-  onPeek: (title: string, body: string) => void
+  onPeek: (title: string, body: string, href?: string) => void
   onNotice: (text: string) => void
   onTour: () => void
   setPage: (page: Page) => void
@@ -2303,7 +2339,7 @@ function ProfilePage({
         ? "Choose how you identify."
         : draft.values.length === 0
           ? "Keep at least one value."
-          : null
+          : socialProblem(draft.socials)
 
   function startEdit() {
     setDraft(profile)
@@ -2638,7 +2674,8 @@ function ProfilePage({
             </h3>
             {editing && (
               <p className="mt-1 text-xs text-[#77736b]">
-                Type a handle to show an account. Clear it to hide it again.
+                Paste a profile link or type a username to show an account.
+                Clear it to hide it again.
               </p>
             )}
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -2663,8 +2700,11 @@ function ProfilePage({
                         ? `${social.name} connected`
                         : `${social.name} is off`,
                       social.connected
-                        ? `People can see ${social.handle}. Nothing is posted to your account.`
-                        : "Choose Edit profile, then add your handle when you want it visible.",
+                        ? `People can see ${socialDisplay(social.name, social.handle)} and open your ${social.name} profile. Nothing is posted to your account.`
+                        : "Choose Edit profile, then paste your profile link or username when you want it visible.",
+                      social.connected
+                        ? (socialUrl(social.name, social.handle) ?? undefined)
+                        : undefined,
                     )
                   }}
                   className="flex items-center gap-3 rounded-2xl border border-[#e1ddd4] bg-white p-4 text-left transition hover:border-[#c9c4b9] [&[hidden]]:hidden"
@@ -2681,7 +2721,9 @@ function ProfilePage({
                   <div className="min-w-0 flex-1">
                     <b className="block truncate text-sm">{social.name}</b>
                     <p className="truncate text-xs text-[#77736b]">
-                      {social.connected ? social.handle : "Not connected"}
+                      {social.connected
+                        ? socialDisplay(social.name, social.handle)
+                        : "Not connected"}
                     </p>
                   </div>
                   <span
@@ -3053,9 +3095,12 @@ function OnboardingPage({
   const basicsOk =
     draft.name.trim() !== "" && validAge(draft.age) && draft.gender !== ""
   const valuesOk = draft.values.length > 0
-  const canContinue = step === 1 ? basicsOk : step === 2 ? valuesOk : true
+  const socialsOk = socialProblem(draft.socials) === null
+  const canContinue =
+    step === 1 ? basicsOk : step === 2 ? valuesOk : step === 3 ? socialsOk : true
   // Leaving early is only possible once there is a usable profile to save.
-  const canExit = basicsOk && (valuesOk || profile.values.length > 0)
+  const canExit =
+    basicsOk && socialsOk && (valuesOk || profile.values.length > 0)
 
   // Pass a function when the change depends on what is already in the draft.
   function patch(
@@ -3326,8 +3371,9 @@ function OnboardingPage({
                 Connect the real you.
               </h1>
               <p className="mt-2 text-[#77736b]">
-                Add the accounts you are happy for people to see, or skip this
-                for now. We never post to them.
+                Paste a profile link or type your username for the accounts you
+                are happy for people to see, or skip this for now. We never post
+                to them.
               </p>
               <div className="mt-7 space-y-3">
                 {draft.socials.map((social) => (
@@ -3624,7 +3670,10 @@ function StoryModal({
           <span>
             Shares{" "}
             {joinList(
-              person.socials.map((social) => `${social.name} (${social.handle})`),
+              person.socials.map(
+                (social) =>
+                  `${social.name} (${socialDisplay(social.name, social.handle)})`,
+              ),
             )}{" "}
             as context. Nothing is posted back to their accounts.
           </span>
@@ -3691,7 +3740,11 @@ export default function App() {
   const [activeThread, setActiveThread] = useState<string | null>(null)
   const [threadOpen, setThreadOpen] = useState(false)
   const [storyId, setStoryId] = useState<string | null>(null)
-  const [peek, setPeek] = useState<{ title: string; body: string } | null>(null)
+  const [peek, setPeek] = useState<{
+    title: string
+    body: string
+    href?: string
+  } | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
 
   // Preferences as last saved, so only real changes are sent.
@@ -4274,7 +4327,8 @@ export default function App() {
               onPeek={(person, social) =>
                 setPeek({
                   title: `${person.name} on ${social.name}`,
-                  body: `${person.name} connected ${social.name} as ${social.handle}. You can look. Nothing is posted back to their account.`,
+                  body: `${person.name} added ${social.name} as ${socialDisplay(social.name, social.handle)}. The link opens ${social.name} in a new tab. Nothing is posted to their account.`,
+                  href: socialUrl(social.name, social.handle) ?? undefined,
                 })
               }
               onResume={() => setPaused(false)}
@@ -4316,7 +4370,7 @@ export default function App() {
               profile={profile}
               onSave={saveProfile}
               onLocation={shareLocation}
-              onPeek={(title, body) => setPeek({ title, body })}
+              onPeek={(title, body, href) => setPeek({ title, body, href })}
               onNotice={(text) => setNotice({ text })}
               onTour={() => {
                 changePage("discover")
@@ -4371,6 +4425,17 @@ export default function App() {
       {peek && (
         <Modal close={closePeek} title={peek.title}>
           <p className="text-sm leading-relaxed text-[#625e57]">{peek.body}</p>
+          {peek.href && (
+            <a
+              href={peek.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`mt-5 h-12 w-full ${BTN_DARK}`}
+            >
+              <Icon name="link" className="size-4" />
+              Open profile
+            </a>
+          )}
         </Modal>
       )}
       {(tourOpen || !tourSeen) && page === "discover" && (

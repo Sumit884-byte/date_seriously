@@ -12,12 +12,12 @@ import {
   verifyPassword,
 } from "./auth.ts"
 import { SCHEMA, connect, type Sql } from "./db.ts"
+import { PLATFORM_NAMES, checkSocial } from "../src/socials.ts"
 
 // Profile photos arrive as downscaled JPEG data URLs.
 const MAX_BODY_BYTES = 3 * 1024 * 1024
 const MAX_PHOTO_CHARS = 2 * 1024 * 1024
 const GENDERS = ["Women", "Men", "Non-binary"]
-const SOCIALS = ["Instagram", "Spotify", "Letterboxd", "Goodreads"]
 const ONLINE_MS = 5 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 const DISCOVER_LIMIT = 100
@@ -126,16 +126,16 @@ function validProfile(body: Record<string, unknown>) {
   if (!Array.isArray(body.values) || body.values.length === 0 || body.values.length > 12)
     throw new HttpError(400, "Choose at least one value.")
   const values = body.values.map((value) => text(value, 30, "Value")).filter(Boolean)
-  const socials: Social[] = (Array.isArray(body.socials) ? body.socials : [])
-    .slice(0, SOCIALS.length)
-    .map((item) => {
-      const social = (item ?? {}) as Record<string, unknown>
-      return {
-        name: text(social.name, 20, "Account"),
-        handle: text(social.handle, 40, "Handle"),
-      }
-    })
-    .filter((social) => SOCIALS.includes(social.name) && social.handle)
+  const socials: Social[] = []
+  for (const item of Array.isArray(body.socials) ? body.socials.slice(0, 20) : []) {
+    const social = (item ?? {}) as Record<string, unknown>
+    const name = text(social.name, 20, "Account")
+    if (!PLATFORM_NAMES.includes(name)) throw new HttpError(400, `${name || "That"} isn't a supported account.`)
+    const check = checkSocial(name, text(social.handle, 300, `${name} link`))
+    if (!check.ok) throw new HttpError(400, check.error)
+    if (check.handle && !socials.some((existing) => existing.name === name))
+      socials.push({ name, handle: check.handle })
+  }
   const prompts: Prompt[] = (Array.isArray(body.prompts) ? body.prompts : [])
     .slice(0, 5)
     .map((item) => {
@@ -173,8 +173,18 @@ function joinList(items: string[]) {
   return `${items.slice(0, -1).join(", ")} & ${items[items.length - 1]}`
 }
 
+// Only accounts that still pass validation are ever shown.
+function validSocials(socials: Social[]) {
+  return socials.filter((social) => {
+    const check = checkSocial(social.name, social.handle)
+    return check.ok && check.handle === social.handle && social.handle !== ""
+  })
+}
+
 /** What someone else sees of a profile, scored against the viewer's. */
 function toPerson(row: ProfileRow, me: ProfileRow) {
+  row = { ...row, socials: validSocials(row.socials) }
+  me = { ...me, socials: validSocials(me.socials) }
   const sharedValues = row.core_values.filter((value) => me.core_values.includes(value))
   const mySocials = me.socials.map((social) => social.name)
   const sharedSocials = row.socials
@@ -243,8 +253,8 @@ function toOwnProfile(row: ProfileRow) {
     bio: row.bio,
     photo: row.photo,
     values: row.core_values,
-    socials: SOCIALS.map((name) => {
-      const handle = row.socials.find((social) => social.name === name)?.handle ?? ""
+    socials: PLATFORM_NAMES.map((name) => {
+      const handle = validSocials(row.socials).find((social) => social.name === name)?.handle ?? ""
       return { name, handle, connected: handle !== "" }
     }),
     prompts: row.prompts,
