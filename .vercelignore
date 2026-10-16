@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.claude
+.figma
+CLAUDE.md
+AGENTS.md
+.mise.toml
+.gitattributes
+node_modules
+dist

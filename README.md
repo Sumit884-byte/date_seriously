@@ -212,6 +212,24 @@ bundled into browser code.
 
 ## 🚢 Deploying
 
+**Live:** https://date-seriously.vercel.app
+
+### Vercel (current setup)
+
+The frontend is built to `dist/` and the API runs as one serverless function, `api/index.ts`,
+which wraps the same `server/api.ts` used locally. `vercel.json` rewrites `/api/*` to it and
+everything else to `index.html`.
+
+```bash
+vercel env add DATABASE_URL production   # once, per environment
+vercel deploy                            # preview (behind Vercel login)
+vercel deploy --prod                     # production
+```
+
+`.vercelignore` keeps `.env` and agent/design-tool files out of uploads.
+
+### Any Node host
+
 The app needs a Node server (Node 22.18+ runs the TypeScript server files directly):
 
 ```bash
