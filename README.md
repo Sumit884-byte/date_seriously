@@ -87,7 +87,6 @@
 │   └── index.ts                   # Production server (`pnpm start`)
 ├── src/
 │   ├── App.tsx                    # Main app component, pages, state & business logic
-│   ├── PresentationBoard.tsx      # Five-screen design board (open it at /#board)
 │   ├── Tour.tsx                   # First-run guided tour (spotlight + step card)
 │   ├── ErrorBoundary.tsx          # Top-level crash screen with reload / reset actions
 │   ├── api.ts                     # Browser client for the /api routes
@@ -228,7 +227,6 @@ and the app will show "We can't reach Date Seriously".
 
 - **Search engines:** the site ships `noindex` (a meta tag in `index.html` and
   `public/robots.txt`). Remove both when it should be indexed.
-- **Design board:** the five-screen board is at `/#board`.
 
 ## 🧩 Key Data Models
 

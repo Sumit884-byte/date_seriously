@@ -7,7 +7,6 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react"
-import PresentationBoard from "./PresentationBoard"
 import { ApiError, api, photoUrl } from "./api"
 import {
   PLATFORM_NAMES,
@@ -25,7 +24,6 @@ type Page =
   | "profile"
   | "preferences"
   | "onboarding"
-type ViewMode = "app" | "board"
 type Gender = "Women" | "Men" | "Non-binary"
 type GenderChoice = Gender | "Everyone"
 type ConnectionTab = "All" | "New" | "Talking"
@@ -132,7 +130,6 @@ const HOUR = 60 * MINUTE
 const MIN_SOCIALS = 2
 const MAX_PRIORITIES = 5
 const ONBOARDING_STEPS = 4
-const BOARD_HASH = "#board"
 const ALL_GENDERS: Gender[] = ["Women", "Men", "Non-binary"]
 // How someone identifies, stored with the same ids the lens filters on.
 const IDENTITY_OPTIONS: { id: Gender; label: string }[] = [
@@ -472,12 +469,6 @@ function Icon({ name, className = "size-5" }: IconProps) {
       <>
         <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
         <path d="M8 5 4 9l4 4" />
-      </>
-    ),
-    layout: (
-      <>
-        <rect x="3" y="4" width="7" height="16" rx="2" />
-        <rect x="14" y="4" width="7" height="16" rx="2" />
       </>
     ),
     trash: (
@@ -911,13 +902,11 @@ function Header({
   setPage,
   unread,
   profile,
-  onBoard,
 }: {
   page: Page
   setPage: (page: Page) => void
   unread: number
   profile: Profile
-  onBoard: () => void
 }) {
   const nav: [Page, string, string][] = [
     ["discover", "discover", "Discover"],
@@ -966,16 +955,6 @@ function Header({
           ))}
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={onBoard}
-            aria-label="Open the design board"
-            title="Design board"
-            className="flex h-10 min-w-10 items-center justify-center gap-2 rounded-full border border-[#d8d4ca] bg-white text-sm font-semibold text-[#625e57] transition hover:border-[#9d9890] hover:text-[#201e1a] xl:px-4"
-          >
-            <Icon name="layout" className="size-4" />
-            <span className="hidden xl:inline">Design board</span>
-          </button>
           <button
             type="button"
             onClick={() => setPage("preferences")}
@@ -3716,12 +3695,7 @@ function StoryModal({
   )
 }
 
-function initialView(): ViewMode {
-  return window.location.hash === BOARD_HASH ? "board" : "app"
-}
-
 export default function App() {
-  const [viewMode, setViewMode] = useState<ViewMode>(initialView)
   const [session, setSession] = useState<Session>({ status: "loading" })
   const [authNotice, setAuthNotice] = useState("")
   const [page, setPage] = useState<Page>("discover")
@@ -3994,28 +3968,10 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const onHash = () => setViewMode(initialView())
-    window.addEventListener("hashchange", onHash)
-    return () => window.removeEventListener("hashchange", onHash)
-  }, [])
-
-  useEffect(() => {
     if (!notice) return
     const id = window.setTimeout(() => setNotice(null), 5200)
     return () => window.clearTimeout(id)
   }, [notice])
-
-  const switchView = (next: ViewMode) => {
-    setViewMode(next)
-    window.history.replaceState(
-      null,
-      "",
-      next === "board"
-        ? BOARD_HASH
-        : window.location.pathname + window.location.search,
-    )
-    window.scrollTo({ top: 0 })
-  }
 
   const updateLens = (changes: Partial<Lens>) =>
     setLens((current) => ({ ...current, ...changes }))
@@ -4264,9 +4220,6 @@ export default function App() {
     api.delete("passes").catch(handleError)
   }
 
-  if (viewMode === "board")
-    return <PresentationBoard onSwitchToApp={() => switchView("app")} />
-
   if (session.status === "loading")
     return <StatusScreen title="Opening Date Seriously…" />
 
@@ -4308,7 +4261,6 @@ export default function App() {
         setPage={changePage}
         unread={unread}
         profile={profile}
-        onBoard={() => switchView("board")}
       />
       <main className="mx-auto max-w-[1440px] px-4 pb-28 pt-[104px] sm:px-5 lg:px-10">
         <div key={page} className="animate-rise">
